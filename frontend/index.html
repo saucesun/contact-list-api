@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ContactVault — Contact Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d0f14;
+      --surface:  #14171f;
+      --card:     #1a1e28;
+      --border:   #252a38;
+      --accent:   #4fffb0;
+      --accent2:  #7c6aff;
+      --danger:   #ff4f6a;
+      --text:     #e8eaf2;
+      --muted:    #6b7089;
+      --radius:   12px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Noise texture overlay */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── Layout ───────────────────────────────── */
+    .app { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 40px 24px 80px; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 48px; flex-wrap: wrap; gap: 16px;
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800; font-size: 26px; letter-spacing: -0.5px;
+    }
+    .logo span { color: var(--accent); }
+
+    .header-right { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+    /* ── Buttons ──────────────────────────────── */
+    button {
+      font-family: 'DM Sans', sans-serif;
+      cursor: pointer; border: none; border-radius: 8px;
+      font-weight: 500; transition: all 0.18s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent); color: #0d1a12;
+      padding: 10px 20px; font-size: 14px; font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .btn-primary:hover { background: #6fffc0; transform: translateY(-1px); box-shadow: 0 4px 20px #4fffb055; }
+
+    .btn-ghost {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      padding: 9px 16px; font-size: 13px;
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+
+    .btn-danger {
+      background: transparent; color: var(--danger); border: 1px solid transparent;
+      padding: 6px 12px; font-size: 13px; border-radius: 6px;
+    }
+    .btn-danger:hover { background: #ff4f6a18; border-color: var(--danger); }
+
+    .btn-edit {
+      background: transparent; color: var(--accent2); border: 1px solid transparent;
+      padding: 6px 12px; font-size: 13px; border-radius: 6px;
+    }
+    .btn-edit:hover { background: #7c6aff18; border-color: var(--accent2); }
+
+    /* ── Search ───────────────────────────────── */
+    .search-wrap { position: relative; }
+    .search-wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    #searchInput {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 9px 14px 9px 38px; font-size: 14px;
+      font-family: 'DM Sans', sans-serif; width: 240px; outline: none;
+      transition: border-color 0.18s;
+    }
+    #searchInput:focus { border-color: var(--accent2); }
+    #searchInput::placeholder { color: var(--muted); }
+
+    /* ── Stats bar ────────────────────────────── */
+    .stats {
+      display: flex; gap: 24px; margin-bottom: 28px;
+      padding: 16px 24px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      flex-wrap: wrap;
+    }
+    .stat-item { display: flex; flex-direction: column; gap: 2px; }
+    .stat-val { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; color: var(--accent); }
+    .stat-label { font-size: 12px; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+
+    /* ── Contact grid ─────────────────────────── */
+    #contactGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .contact-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px;
+      transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+      animation: slideIn 0.25s ease forwards;
+    }
+    .contact-card:hover {
+      border-color: #353b52; transform: translateY(-2px);
+      box-shadow: 0 8px 32px #00000040;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-top { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+
+    .avatar {
+      width: 46px; height: 46px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px;
+      color: #0d0f14; flex-shrink: 0;
+    }
+
+    .card-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px; }
+    .card-email { font-size: 13px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+
+    .card-details { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+    .card-detail { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted); }
+    .card-detail svg { flex-shrink: 0; margin-top: 1px; }
+    .card-detail span { color: #b0b6cc; }
+
+    .card-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--border); }
+
+    /* ── Empty state ──────────────────────────── */
+    .empty {
+      grid-column: 1/-1; text-align: center;
+      padding: 80px 24px; color: var(--muted);
+    }
+    .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.4; }
+    .empty h3 { font-family: 'Syne', sans-serif; font-size: 20px; margin-bottom: 8px; color: var(--text); }
+
+    /* ── Modal ────────────────────────────────── */
+    .modal-bg {
+      position: fixed; inset: 0; background: #00000088;
+      backdrop-filter: blur(6px); display: none;
+      align-items: center; justify-content: center;
+      z-index: 100; padding: 24px;
+    }
+    .modal-bg.open { display: flex; }
+
+    .modal {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 32px; width: 100%;
+      max-width: 480px; position: relative;
+      animation: modalIn 0.22s cubic-bezier(0.34,1.56,0.64,1) forwards;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-title {
+      font-family: 'Syne', sans-serif; font-weight: 700;
+      font-size: 20px; margin-bottom: 24px;
+    }
+    .modal-close {
+      position: absolute; top: 20px; right: 20px;
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 22px; line-height: 1;
+      padding: 4px; border-radius: 4px;
+    }
+    .modal-close:hover { color: var(--text); background: var(--border); }
+
+    /* ── Form ─────────────────────────────────── */
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    label { font-size: 12px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; font-weight: 500; }
+
+    input[type="text"], input[type="email"], input[type="tel"], textarea {
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); border-radius: 8px; padding: 10px 14px;
+      font-family: 'DM Sans', sans-serif; font-size: 14px;
+      outline: none; width: 100%; transition: border-color 0.18s;
+    }
+    input:focus, textarea:focus { border-color: var(--accent2); }
+    textarea { resize: vertical; min-height: 72px; }
+    .required-star { color: var(--danger); margin-left: 2px; }
+
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+
+    /* ── Toast ────────────────────────────────── */
+    #toast {
+      position: fixed; bottom: 32px; right: 32px;
+      background: var(--card); border: 1px solid var(--border);
+      color: var(--text); border-radius: 10px;
+      padding: 12px 20px; font-size: 14px;
+      display: none; z-index: 999;
+      box-shadow: 0 8px 32px #0008;
+      animation: toastIn 0.25s ease forwards;
+    }
+    #toast.show { display: block; }
+    #toast.success { border-color: var(--accent); }
+    #toast.error   { border-color: var(--danger); }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Delete confirmation ──────────────────── */
+    .confirm-modal { max-width: 380px; text-align: center; }
+    .confirm-icon { font-size: 40px; margin-bottom: 12px; }
+    .confirm-modal p { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+
+    /* ── Loading spinner ──────────────────────── */
+    .spinner {
+      width: 32px; height: 32px;
+      border: 3px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 60px auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 600px) {
+      .form-row { grid-template-columns: 1fr; }
+      #searchInput { width: 100%; }
+      .header-right { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="logo">Contact<span>Vault</span></div>
+    <div class="header-right">
+      <div class="search-wrap">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        <input type="text" id="searchInput" placeholder="Search contacts…" />
+      </div>
+      <button class="btn-primary" onclick="openAddModal()">+ Add Contact</button>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat-item">
+      <div class="stat-val" id="totalCount">—</div>
+      <div class="stat-label">Total Contacts</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" id="shownCount">—</div>
+      <div class="stat-label">Shown</div>
+    </div>
+  </div>
+
+  <div id="contactGrid"><div class="spinner"></div></div>
+</div>
+
+<!-- ── Add / Edit Modal ─────────────────────────────────────────────── -->
+<div class="modal-bg" id="formModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('formModal')">✕</button>
+    <div class="modal-title" id="modalTitle">Add Contact</div>
+    <input type="hidden" id="editId" />
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>First Name<span class="required-star">*</span></label>
+        <input type="text" id="fFirstName" placeholder="Maria" />
+      </div>
+      <div class="form-group">
+        <label>Last Name<span class="required-star">*</span></label>
+        <input type="text" id="fLastName" placeholder="Santos" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Email<span class="required-star">*</span></label>
+      <input type="email" id="fEmail" placeholder="maria@email.com" />
+    </div>
+
+    <div class="form-group">
+      <label>Phone</label>
+      <input type="tel" id="fPhone" placeholder="+63 912 345 6789" />
+    </div>
+
+    <div class="form-group">
+      <label>Address</label>
+      <textarea id="fAddress" placeholder="City, Province"></textarea>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal('formModal')">Cancel</button>
+      <button class="btn-primary" id="saveBtn" onclick="saveContact()">Save Contact</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Delete Confirm Modal ─────────────────────────────────────────── -->
+<div class="modal-bg" id="deleteModal">
+  <div class="modal confirm-modal">
+    <div class="confirm-icon">🗑️</div>
+    <div class="modal-title">Delete Contact?</div>
+    <p id="deleteMsg">This action cannot be undone.</p>
+    <div class="modal-actions" style="justify-content:center">
+      <button class="btn-ghost" onclick="closeModal('deleteModal')">Cancel</button>
+      <button class="btn-danger" style="background:#ff4f6a;color:#fff;padding:9px 20px;border-radius:8px;" id="confirmDeleteBtn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast ─────────────────────────────────────────────────────────── -->
+<div id="toast"></div>
+
+<script>
+  // ─── Config ───────────────────────────────────────────────────────────────
+  // IMPORTANT: Update this to your server URL!
+  const API_URL = 'http://localhost/contact-list-api/api/contacts.php';
+
+  let allContacts = [];
+  let deleteTargetId = null;
+
+  // ─── Init ─────────────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    loadContacts();
+
+    let searchDebounce;
+    document.getElementById('searchInput').addEventListener('input', e => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => renderContacts(e.target.value.trim()), 250);
+    });
+
+    // Close modal when clicking backdrop
+    document.querySelectorAll('.modal-bg').forEach(bg => {
+      bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('open'); });
+    });
+  });
+
+  // ─── API helpers ──────────────────────────────────────────────────────────
+  async function api(method, params = {}, body = null) {
+    const url = new URL(API_URL);
+    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+    const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    return res.json();
+  }
+
+  // ─── Load & render ────────────────────────────────────────────────────────
+  async function loadContacts() {
+    try {
+      const data = await api('GET');
+      if (data.success) {
+        allContacts = data.data || [];
+        renderContacts();
+      } else {
+        showGrid(`<div class="empty"><div class="empty-icon">⚠️</div><h3>Could not load contacts</h3><p>${data.message}</p></div>`);
+      }
+    } catch (err) {
+      showGrid(`<div class="empty"><div class="empty-icon">⚠️</div><h3>API unreachable</h3><p>Make sure your PHP server is running and API_URL is set correctly.</p></div>`);
+    }
+  }
+
+  function renderContacts(search = '') {
+    const q = search.toLowerCase();
+    const filtered = q
+      ? allContacts.filter(c =>
+          (c.first_name + ' ' + c.last_name + c.email + c.phone).toLowerCase().includes(q))
+      : allContacts;
+
+    document.getElementById('totalCount').textContent = allContacts.length;
+    document.getElementById('shownCount').textContent = filtered.length;
+
+    if (filtered.length === 0) {
+      showGrid(`<div class="empty">
+        <div class="empty-icon">📭</div>
+        <h3>${q ? 'No matches found' : 'No contacts yet'}</h3>
+        <p>${q ? 'Try a different search term.' : 'Click "+ Add Contact" to get started.'}</p>
+      </div>`);
+      return;
+    }
+
+    const cards = filtered.map(c => {
+      const initials = (c.first_name[0] + c.last_name[0]).toUpperCase();
+      return `<div class="contact-card">
+        <div class="card-top">
+          <div class="avatar">${initials}</div>
+          <div>
+            <div class="card-name">${esc(c.first_name)} ${esc(c.last_name)}</div>
+            <div class="card-email">${esc(c.email)}</div>
+          </div>
+        </div>
+        <div class="card-details">
+          ${c.phone ? `<div class="card-detail">
+            <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.65 3.53 2 2 0 0 1 3.62 1.35h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.5 16.92z"/></svg>
+            <span>${esc(c.phone)}</span></div>` : ''}
+          ${c.address ? `<div class="card-detail">
+            <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>${esc(c.address)}</span></div>` : ''}
+        </div>
+        <div class="card-actions">
+          <button class="btn-edit" onclick="openEditModal(${c.id})">✏️ Edit</button>
+          <button class="btn-danger" onclick="confirmDelete(${c.id}, '${esc(c.first_name)} ${esc(c.last_name)}')">🗑️ Delete</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    showGrid(cards);
+  }
+
+  function showGrid(html) {
+    document.getElementById('contactGrid').innerHTML = html;
+  }
+
+  function esc(str) {
+    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ─── Add modal ────────────────────────────────────────────────────────────
+  function openAddModal() {
+    document.getElementById('modalTitle').textContent = 'Add Contact';
+    document.getElementById('editId').value = '';
+    ['fFirstName','fLastName','fEmail','fPhone','fAddress'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('saveBtn').textContent = 'Save Contact';
+    document.getElementById('formModal').classList.add('open');
+    document.getElementById('fFirstName').focus();
+  }
+
+  // ─── Edit modal ───────────────────────────────────────────────────────────
+  async function openEditModal(id) {
+    const contact = allContacts.find(c => c.id === id);
+    if (!contact) return;
+
+    document.getElementById('modalTitle').textContent = 'Edit Contact';
+    document.getElementById('editId').value = id;
+    document.getElementById('fFirstName').value = contact.first_name;
+    document.getElementById('fLastName').value  = contact.last_name;
+    document.getElementById('fEmail').value     = contact.email;
+    document.getElementById('fPhone').value     = contact.phone || '';
+    document.getElementById('fAddress').value   = contact.address || '';
+    document.getElementById('saveBtn').textContent = 'Update Contact';
+    document.getElementById('formModal').classList.add('open');
+  }
+
+  // ─── Save (create or update) ──────────────────────────────────────────────
+  async function saveContact() {
+    const id        = document.getElementById('editId').value;
+    const firstName = document.getElementById('fFirstName').value.trim();
+    const lastName  = document.getElementById('fLastName').value.trim();
+    const email     = document.getElementById('fEmail').value.trim();
+    const phone     = document.getElementById('fPhone').value.trim();
+    const address   = document.getElementById('fAddress').value.trim();
+
+    if (!firstName) return toast('First name is required.', 'error');
+    if (!lastName)  return toast('Last name is required.', 'error');
+    if (!email)     return toast('Email is required.', 'error');
+
+    const body = { first_name: firstName, last_name: lastName, email, phone, address };
+    const btn  = document.getElementById('saveBtn');
+    btn.textContent = 'Saving…'; btn.disabled = true;
+
+    try {
+      let data;
+      if (id) {
+        data = await api('PUT', { id }, body);
+      } else {
+        data = await api('POST', {}, body);
+      }
+
+      if (data.success) {
+        if (id) {
+          allContacts = allContacts.map(c => c.id === parseInt(id) ? data.data : c);
+          toast('Contact updated!', 'success');
+        } else {
+          allContacts.unshift(data.data);
+          toast('Contact added!', 'success');
+        }
+        closeModal('formModal');
+        renderContacts(document.getElementById('searchInput').value.trim());
+      } else {
+        toast(data.message, 'error');
+      }
+    } catch { toast('Request failed. Check your connection.', 'error'); }
+    finally { btn.textContent = id ? 'Update Contact' : 'Save Contact'; btn.disabled = false; }
+  }
+
+  // ─── Delete ───────────────────────────────────────────────────────────────
+  function confirmDelete(id, name) {
+    deleteTargetId = id;
+    document.getElementById('deleteMsg').textContent = `Delete "${name}"? This cannot be undone.`;
+    document.getElementById('confirmDeleteBtn').onclick = doDelete;
+    document.getElementById('deleteModal').classList.add('open');
+  }
+
+  async function doDelete() {
+    const btn = document.getElementById('confirmDeleteBtn');
+    btn.textContent = 'Deleting…'; btn.disabled = true;
+
+    try {
+      const data = await api('DELETE', { id: deleteTargetId });
+      if (data.success) {
+        allContacts = allContacts.filter(c => c.id !== deleteTargetId);
+        toast('Contact deleted.', 'success');
+        closeModal('deleteModal');
+        renderContacts(document.getElementById('searchInput').value.trim());
+      } else {
+        toast(data.message, 'error');
+      }
+    } catch { toast('Delete failed.', 'error'); }
+    finally { btn.textContent = 'Delete'; btn.disabled = false; }
+  }
+
+  // ─── Helpers ──────────────────────────────────────────────────────────────
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  let toastTimer;
+  function toast(msg, type = 'success') {
+    const el = document.getElementById('toast');
+    el.textContent = (type === 'success' ? '✅ ' : '❌ ') + msg;
+    el.className = 'show ' + type;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.className = '', 3000);
+  }
+</script>
+</body>
+</html>

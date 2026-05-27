@@ -1,0 +1,11 @@
+# Environment / config overrides
+api/config.local.php
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
